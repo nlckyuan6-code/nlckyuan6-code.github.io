@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>退休理財規劃試算</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body { font-family: Arial, sans-serif; background: #f3f4f6; margin: 0; padding: 20px; }
+.container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+h1 { text-align: center; margin-bottom: 20px; }
+label { display: block; margin-top: 10px; font-weight: bold; }
+input, select { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ccc; border-radius: 6px; }
+button { margin-top: 20px; width: 100%; padding: 10px; background: #3b82f6; color: white; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; }
+button:hover { background: #2563eb; }
+.result { margin-top: 20px; padding: 15px; background: #f9fafb; border-radius: 8px; }
+canvas { margin-top: 20px; }
+</style>
+</head>
+<body>
+<div class="container">
+<h1>退休理財規劃試算</h1>
+
+<label>建議資產配置方案</label>
+<select id="suggestedPlan" onchange="applySuggestedPlan()">
+<option value="custom">自訂配置</option>
+<option value="stable">安穩守護型</option>
+<option value="balanced">穩健增值型</option>
+<option value="aggressive">積極成長型</option>
+</select>
+
+<label>現在年齡</label>
+<input type="number" id="age" value="25">
+
+<label>年收入 (萬元)</label>
+<input type="number" id="income" value="60">
+
+<label>預計退休年齡</label>
+<input type="number" id="retireAge" value="65">
+
+<label>退休目標資產 (萬元)</label>
+<input type="number" id="targetAsset" value="1600">
+
+<label>投入比例 (%)</label>
+<input type="number" id="investRate" value="30">
+
+<h3>資產配置 (%)</h3>
+<label>銀行活存/定存</label>
+<input type="number" id="allocDeposit" value="10">
+<label>保險</label>
+<input type="number" id="allocInsurance" value="50">
+<label>股票/債券/基金</label>
+<input type="number" id="allocStockFund" value="20">
+<label>虛擬貨幣</label>
+<input type="number" id="allocCrypto" value="20">
+
+<h3>自訂利率/報酬率 (%)</h3>
+<label>銀行活定存利率</label>
+<input type="number" id="rateDeposit" value="1">
+<label>保險利率</label>
+<input type="number" id="rateInsurance" value="4">
+<label>股票/債券/基金報酬率</label>
+<input type="number" id="rateStockFund" value="8">
+<label>虛擬貨幣報酬率</label>
+<input type="number" id="rateCrypto" value="15">
+
+<button onclick="calculatePlan()">開始規劃 / 重新計算</button>
+
+<div class="result" id="result"></div>
+<canvas id="pieChart" width="400" height="400"></canvas>
+<canvas id="lineChart" width="600" height="400"></canvas>
+<canvas id="assetsLineChart" width="600" height="400"></canvas>
+<canvas id="comparisonLineChart" width="600" height="400"></canvas>
+</div>
+
+<script>
+const suggestedPlans = {
+stable: { deposit: 0.2, insurance: 0.5, stockFund: 0.2, crypto: 0.1 },
+balanced: { deposit: 0.1, insurance: 0.4, stockFund: 0.4, crypto: 0.1 },
+aggressive: { deposit: 0.1, insurance: 0.2, stockFund: 0.5, crypto: 0.2 }
+};
+
+function applySuggestedPlan() {
+const plan = document.getElementById('suggestedPlan').value;
+if(plan !== 'custom'){
+const p = suggestedPlans[plan];
+document.getElementById('allocDeposit').value = p.deposit*100;
+document.getElementById('allocInsurance').value = p.insurance*100;
+document.getElementById('allocStockFund').value = p.stockFund*100;
+document.getElementById('allocCrypto').value = p.crypto*100;
+}
+}
+
+function calculatePlan(){
+const age = parseInt(document.getElementById('age').value);
+const income = parseFloat(document.getElementById('income').value)*10000;
+const retireAge = parseInt(document.getElementById('retireAge').value);
+const targetAsset = parseFloat(document.getElementById('targetAsset').value)*10000;
+const investRate = parseFloat(document.getElementById('investRate').value);
+
+const allocDeposit = parseFloat(document.getElementById('allocDeposit').value)/100;
+const allocInsurance = parseFloat(document.getElementById('allocInsurance').value)/100;
+const allocStockFund = parseFloat(document.getElementById('allocStockFund').value)/100;
+const allocCrypto = parseFloat(document.getElementById('allocCrypto').value)/100;
+
+const rateDeposit = parseFloat(document.getElementById('rateDeposit').value)/100;
+const rateInsurance = parseFloat(document.getElementById('rateInsurance').value)/100;
+const rateStockFund = parseFloat(document.getElementById('rateStockFund').value)/100;
+const rateCrypto = parseFloat(document.getElementById('rateCrypto').value)/100;
+
+const yearlyInvest = income*(investRate/100);
+const years = retireAge-age;
+const totalInvest = yearlyInvest*years;
+
+const allocation = { deposit: yearlyInvest*allocDeposit, insurance: yearlyInvest*allocInsurance, stockFund: yearlyInvest*allocStockFund, crypto: yearlyInvest*allocCrypto };
+
+function futureValue(pmt, rate, n){ if(rate<=-1) return 0; return pmt*(((Math.pow(1+rate,n)-1)/rate)*(1+rate));}
+
+let yearlyValues=[], totalPerYear=[], depositYearly=[], insuranceYearly=[], stockFundYearly=[], cryptoYearly=[];
+for(let i=1;i<=years;i++){
+const dep=futureValue(allocation.deposit,rateDeposit,i);
+const ins=futureValue(allocation.insurance,rateInsurance,i);
+const stock=futureValue(allocation.stockFund,rateStockFund,i);
+const cry=futureValue(allocation.crypto,rateCrypto,i);
+yearlyValues.push({year:age+i,dep,ins,stock,cry,total:dep+ins+stock+cry});
+totalPerYear.push(dep+ins+stock+cry);
+depositYearly.push(dep);
+insuranceYearly.push(ins);
+stockFundYearly.push(stock);
+cryptoYearly.push(cry);
+}
+
+const futureDeposit = yearlyValues[years-1].dep;
+const futureInsurance = yearlyValues[years-1].ins;
+const futureStockFund = yearlyValues[years-1].stock;
+const futureCrypto = yearlyValues[years-1].cry;
+const futureTotal = yearlyValues[years-1].total;
+
+let resultHTML=`<p>每年投資金額：約 ${(yearlyInvest).toLocaleString()} 元</p>
+<p>投資總年數：${years} 年</p>
+<p>累積投入：約 ${(totalInvest).toLocaleString()} 元</p>
+<h3>資產配置：</h3>
+<ul>
+<li>銀行活定存：約 ${(allocation.deposit).toLocaleString()} 元/年</li>
+<li>保險：約 ${(allocation.insurance).toLocaleString()} 元/年</li>
+<li>股票/債券/基金：約 ${(allocation.stockFund).toLocaleString()} 元/年</li>
+<li>虛擬貨幣：約 ${(allocation.crypto).toLocaleString()} 元/年</li>
+</ul>
+<h3>預估退休資產：</h3>
+<p>銀行活定存：約 ${Math.round(futureDeposit).toLocaleString()} 元</p>
+<p>保險：約 ${Math.round(futureInsurance).toLocaleString()} 元</p>
+<p>股票/債券/基金：約 ${Math.round(futureStockFund).toLocaleString()} 元</p>
+<p>虛擬貨幣：約 ${Math.round(futureCrypto).toLocaleString()} 元</p>
+<h2>總計：約 ${Math.round(futureTotal).toLocaleString()} 元</h2>
+<p>${futureTotal>=targetAsset?'✅ 有機會達成退休目標！':'⚠️ 需要提高投資金額或報酬率。'}</p>`;
+document.getElementById('result').innerHTML=resultHTML;
+
+// 圓餅圖
+const pieCtx=document.getElementById('pieChart').getContext('2d');
+if(window.myPieChart) window.myPieChart.destroy();
+window.myPieChart=new Chart(pieCtx,{type:'pie',data:{labels:['銀行活定存','保險','股票/債券/基金','虛擬貨幣'],datasets:[{data:[futureDeposit,futureInsurance,futureStockFund,futureCrypto],backgroundColor:['#93c5fd','#fcd34d','#34d399','#f87171']}]}});
+
+// 總資產折線圖
+const lineCtx=document.getElementById('lineChart').getContext('2d');
+if(window.myLineChart) window.myLineChart.destroy();
+window.myLineChart=new Chart(lineCtx,{type:'line',data:{labels:yearlyValues.map(v=>v.year),datasets:[{label:'總資產成長',data:totalPerYear,borderColor:'#3b82f6',backgroundColor:'rgba(59,130,246,0.3)',fill:true}]} ,options:{responsive:true,plugins:{legend:{display:true},tooltip:{enabled:true}},scales:{y:{beginAtZero:true}}}});
+
+// 各項資產折線圖
+const assetsCtx=document.getElementById('assetsLineChart').getContext('2d');
+if(window.myAssetsChart) window.myAssetsChart.destroy();
+window.myAssetsChart=new Chart(assetsCtx,{type:'line',data:{labels:yearlyValues.map(v=>v.year),datasets:[{label:'銀行活定存',data:depositYearly,borderColor:'#93c5fd',fill:false},{label:'保險',data:insuranceYearly,borderColor:'#fcd34d',fill:false},{label:'股票/債券/基金',data:stockFundYearly,borderColor:'#34d399',fill:false},{label:'虛擬貨幣',data:cryptoYearly,borderColor:'#f87171',fill:false}]},options:{responsive:true,plugins:{legend:{display:true},tooltip:{enabled:true}},scales:{y:{beginAtZero:true}}}});
+}
+</script>
+</body>
+</html>
